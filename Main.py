@@ -394,7 +394,7 @@ class Harvester(tk.Tk):
             sliderlength=int(30 * SCALE_FACTOR)
         )
         self.volume_slider.pack(side="left", fill="x", expand=True, padx=(20, 10), pady=2)
-
+        self.volume_slider.bind("<Button-1>", self._on_volume_click)
         self.lbl_volume_value = tk.Label(
             toggle_frame,
             text="127",
@@ -1816,6 +1816,48 @@ class Harvester(tk.Tk):
                 send_sysex(self.midi_out_device_index, sysex)
             except Exception as e:
                 self.log_message(f"Master Volume SysEx failed: {e}")
+
+    def _on_volume_click(self, event):
+        """
+        Click handler for the Master Volume slider:
+        - Click on the slider knob -> default drag behaviour (return None)
+        - Click on the trough      -> value jumps directly to the mouse position
+        """
+        slider = self.volume_slider
+        slider.update_idletasks()
+
+        width      = slider.winfo_width()
+        knob_len   = int(30 * SCALE_FACTOR)          # must match 'sliderlength' in the Scale() call
+        border     = 2                               # tk.Scale default borderwidth
+        trough_width = width - knob_len - 2 * border
+        if trough_width <= 0:
+            return None
+
+        from_v = float(slider.cget('from'))
+        to_v   = float(slider.cget('to'))
+        value_range = to_v - from_v
+
+        # Current knob center in pixels
+        cur_val     = float(slider.get())
+        knob_center = border + knob_len / 2.0 \
+                    + ((cur_val - from_v) / value_range) * trough_width
+
+        # Click landed on the knob -> let tkinter handle the drag as usual
+        if abs(event.x - knob_center) <= knob_len / 2.0:
+            return None
+
+        # Click landed on the trough -> compute new value from mouse position
+        rel_x = event.x - border - knob_len / 2.0
+        rel_x = max(0.0, min(float(trough_width), rel_x))
+        new_val = int(round(from_v + (rel_x / trough_width) * value_range))
+
+        # Clamp to the valid range
+        new_val = max(int(from_v), min(int(to_v), new_val))
+
+        self.master_volume.set(new_val)
+        self._on_master_volume_change(str(new_val))
+        return "break"   # suppress tkinter's default +/-1 step behaviour
+
     def _sync_histogram_size(self):
         """Passt die Größe des Velocity‑Histogramms an den Chord‑Scanner an."""
         if not hasattr(self, 'chord_frame') or not hasattr(self, 'velocity_histogram'):
