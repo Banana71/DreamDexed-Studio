@@ -96,7 +96,7 @@ class PerformanceManagerFrame(tk.Frame):
         self.load_left()
 
     def _show_connecting(self):
-        self.lbl_right.config(text="Destination: Connecting...")
+        self.lbl_right.config(text="Connecting...")
         self.list_left.delete(0, tk.END)
         self.list_left.insert(tk.END, "⏳ Connecting...")
         for item in self.tree_right.get_children():
@@ -185,9 +185,35 @@ class PerformanceManagerFrame(tk.Frame):
         paned.add(left_frame, minsize=300)
 
         right_frame = tk.Frame(paned, bg=COLOR_BG)
-        self.lbl_right = tk.Label(right_frame, text="Destination: /performance",
-                                  font=FONT_BOLD, bg=COLOR_BG, fg=COLOR_FG, anchor="w")
-        self.lbl_right.pack(fill="x", pady=5)
+
+        # --- NEU: Kopfzeile mit Home-Button (🏠) + Pfad-Label ---
+        right_header = tk.Frame(right_frame, bg=COLOR_BG)
+        right_header.pack(fill="x", pady=5)
+
+        self.btn_right_home = tk.Label(
+            right_header,
+            text="🏠 Dest.:",
+            font=FONT_BOLD,
+            bg=COLOR_BG,
+            fg=COLOR_FG,
+            cursor="hand2",
+            padx=4,
+        )
+        self.btn_right_home.pack(side="left")
+        self.btn_right_home.bind("<Button-1>", lambda e: self.go_to_performance_root())
+        ToolTip(self.btn_right_home, "Jump to /SD/performance")
+
+        self.lbl_right = tk.Label(
+            right_header,
+            text="/SD/performance",
+            font=FONT_BOLD,
+            bg=COLOR_BG,
+            fg=COLOR_FG,
+            anchor="w",
+        )
+        self.lbl_right.pack(side="left", fill="x", expand=True)
+        # ---------------------------------------------------------
+
         tree_container = tk.Frame(right_frame, bg=COLOR_BG)
         tree_container.pack(side="left", fill="both", expand=True)
         self.tree_right = ttk.Treeview(tree_container, columns=("Name",), show="tree", takefocus=1)
@@ -227,6 +253,18 @@ class PerformanceManagerFrame(tk.Frame):
         tk.Button(button_container, text="🔄 Reconnect", width=12, font=FONT_NORMAL,
                   bg=COLOR_BG_BUTTON, fg=COLOR_FG, activebackground=COLOR_BG_SELECT,
                   command=self.connect_and_refresh).pack(side="left")
+
+    # --- NEU: Sprung zum Performance-Root ---
+    def go_to_performance_root(self):
+        """Springt immer auf /SD/performance und lädt den Ordner neu."""
+        if self.harvester.ftp_busy:
+            self.log("⏳ FTP is busy, please wait...")
+            return
+        if self._loading_right:
+            self.log("⏳ Loading already in progress, please wait...")
+            return
+        self.right_path = "/SD/performance"
+        self.load_right()
 
     def on_source_mode_changed(self):
         if self.source_mode.get() == "rpi":
@@ -574,7 +612,7 @@ class PerformanceManagerFrame(tk.Frame):
             finally:
                 self.harvester.ftp_busy = False
 
-        self.lbl_right.config(text=f"Destination: {self.right_path} (Copying bank...)")
+        self.lbl_right.config(text=f"{self.right_path} (Copying bank...)")
         threading.Thread(target=task, daemon=True).start()
 
     def upload_bank_from_pc(self, local_bank_path, bank_name):
@@ -627,7 +665,7 @@ class PerformanceManagerFrame(tk.Frame):
             finally:
                 self.harvester.ftp_busy = False
 
-        self.lbl_right.config(text=f"Destination: {self.right_path} (Uploading bank...)")
+        self.lbl_right.config(text=f"{self.right_path} (Uploading bank...)")
         threading.Thread(target=task, daemon=True).start()
 
     def upload_single_file(self, local_file_path, dest_dir, dest_filename):
@@ -755,12 +793,12 @@ class PerformanceManagerFrame(tk.Frame):
         self._loading_right = True
         for item in self.tree_right.get_children():
             self.tree_right.delete(item)
-        self.lbl_right.config(text=f"Destination: {self.right_path} (Loading...)")
+        self.lbl_right.config(text=f"{self.right_path} (Loading...)")
         self.fetch_ftp_list(self.right_path, self.update_right_list)
 
     def update_right_list(self, pwd, dirs, files):
         self.right_path = pwd
-        self.lbl_right.config(text=f"Destination: {pwd}")
+        self.lbl_right.config(text=f"{pwd}")
         for item in self.tree_right.get_children():
             self.tree_right.delete(item)
         if len(pwd.strip("/\\")) > 0:
@@ -970,7 +1008,7 @@ class PerformanceManagerFrame(tk.Frame):
                 self.after(0, lambda m=str(e): messagebox.showerror("Reorder error", m))
             finally:
                 self.harvester.ftp_busy = False
-        self.lbl_right.config(text=f"Destination: {self.right_path} (Processing changes...)")
+        self.lbl_right.config(text=f"{self.right_path} (Processing changes...)")
         threading.Thread(target=task, daemon=True).start()
 
     def on_drag_start(self, event):
@@ -1123,7 +1161,7 @@ class PerformanceManagerFrame(tk.Frame):
                 self.after(0, lambda m=str(e): messagebox.showerror("Transfer error", m))
             finally:
                 self.harvester.ftp_busy = False
-        self.lbl_right.config(text=f"Destination: {self.right_path} (Inserting...)")
+        self.lbl_right.config(text=f"{self.right_path} (Inserting...)")
         threading.Thread(target=task, daemon=True).start()
 
     def cmd_delete_left(self, event=None):
@@ -1729,7 +1767,7 @@ class PerformanceManagerFrame(tk.Frame):
         self._compacting = True
         target_dir = self.right_path
         self.log(f"🔧 Reindexing performances in {target_dir} ...")
-        self.lbl_right.config(text=f"Destination: {target_dir} (Reindexing...)")
+        self.lbl_right.config(text=f"{target_dir} (Reindexing...)")
         def task():
             try:
                 def ftp_op(ftp):
@@ -1782,7 +1820,3 @@ class PerformanceManagerFrame(tk.Frame):
                 self.harvester.ftp_busy = False
                 self._compacting = False
         threading.Thread(target=task, daemon=True).start()
-
-    # (Die restlichen Methoden wie confirm_delete_backup_folders, delete_backup_folders_left,
-    #  _delete_remote_backup_folders, _delete_remote_folder sind bereits oben enthalten und
-    #  werden hier nicht erneut aufgeführt, da sie schon im Code sind.)

@@ -510,8 +510,15 @@ class RenameDialog(tk.Toplevel):
         sheet_dir = os.path.join(base, "VoiceSheets")
         os.makedirs(sheet_dir, exist_ok=True)
         safe_name = sanitize_filename(params['name'])
-        filename = f"{safe_name}.txt"
+
+        base_name = safe_name if safe_name else "NO_NAME"
+        filename = f"{base_name}.txt"
         filepath = os.path.join(sheet_dir, filename)
+        counter = 2
+        while os.path.exists(filepath):
+            filename = f"{base_name} ({counter}).txt"
+            filepath = os.path.join(sheet_dir, filename)
+            counter += 1
 
         try:
             with open(filepath, 'w', encoding='utf-8') as f:
